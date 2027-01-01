@@ -1,14 +1,85 @@
-name: look
-on: { push: { branches: [checks] } }
+name: CI
+
+on:
+  push:
+    branches: [main, checks]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  LINUX_PACKAGES: >-
+    xvfb tesseract-ocr libegl1 libgl1 libopengl0 libportaudio2 libxcb-cursor0 libxkbcommon-x11-0 libxcb-icccm4
+    libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0
+    libva2 libva-drm2 libva-x11-2 libnss3 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libasound2t64 libspeechd2
+
 jobs:
-  mac:
-    runs-on: macos-latest
+  lint:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: { python-version: "3.13", cache: pip }
       - run: pip install -e ".[dev]"
-      - env: { QT_QPA_PLATFORM: cocoa }
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.11", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "${{ matrix.python }}", cache: pip }
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES
+      - run: pip install -e ".[dev]"
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1440x900x24" pytest
+      - if: runner.os != 'Linux'
+        run: pytest
+      # The same interface again, as real windows on a real screen.
+      - if: runner.os == 'macOS'
+        env: { QT_QPA_PLATFORM: cocoa }
+        run: pytest tests/test_mac_desktop.py tests/test_mac_windows.py tests/test_ui.py tests/test_explain.py tests/test_board.py
+      # macOS hides files inside dot-folders on the Desktop, and Qt then cannot find its plugins.
+      # Hide them on purpose and check that the real Mac interface still starts.
+      - if: runner.os == 'macOS'
         run: |
-          sw_vers
-          pytest -s tests/test_zz_look.py -k test_look
+          chflags -R hidden "$(python -c 'import PySide6, pathlib; print(pathlib.Path(PySide6.__file__).parent / "Qt/plugins")')"
+          python -c "from apras.ui import mac; mac.before_app(); from PySide6.QtWidgets import QApplication; assert QApplication([]).platformName() == 'cocoa'"
+      # Load the real desktop backend and its system bindings. CI has no key or permissions, so
+      # doctor reports them as missing. Its last line only appears if nothing crashed.
+      - if: runner.os != 'Linux'
+        shell: bash
+        run: |
+          python -c "from apras.desktop import get_desktop; d = get_desktop(); print(d.active_window(), d.pointer(), d.checks())"
+          python main.py doctor | tee doctor.txt || true
+          grep -q "Hand tracking" doctor.txt
+
+  models:
+    runs-on: ubuntu-latest
+    env:
+      APRAS_MODELS: ${{ github.workspace }}/.model-cache
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13", cache: pip }
+      - uses: actions/cache@v6
+        with:
+          path: .model-cache
+          key: models-${{ hashFiles('src/apras/models.py') }}
+      - run: sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES
+      - run: pip install -e ".[dev]"
+      - run: python main.py setup --no-key
+      - run: pytest -m models

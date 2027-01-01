@@ -14,6 +14,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from socketserver import TCPServer
 from typing import Any
 
 
@@ -148,6 +149,13 @@ def as_chat(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
 Script = Any  # a list of events, a status code, a Fault, or a function from request to one of them
 
 
+class Server(ThreadingHTTPServer):
+    def server_bind(self) -> None:
+        """Without looking up this computer's name, for which macOS asks the user's permission."""
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = "localhost", self.server_address[1]
+
+
 class FakeGemini:
     """`replies` are used in order. `models` gives single models scripts of their own.
 
@@ -256,7 +264,7 @@ class FakeGemini:
             def log_message(self, *args: Any) -> None:
                 pass
 
-        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self._server = Server(("127.0.0.1", 0), Handler)
         self._server.daemon_threads = True
         self.url = f"http://127.0.0.1:{self._server.server_port}"
         threading.Thread(target=self._server.serve_forever, args=(0.02,), daemon=True).start()

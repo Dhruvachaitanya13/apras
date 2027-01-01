@@ -226,12 +226,4 @@ def test_whole_app_replies_to_a_mail(qt: Any, launch: Any, desktop: Any, running
         assert not any("sent" in item for item in mail.drain())
         app._ask_card.yes.click()
         assert wait_for(qt, lambda: not app.busy, 30)
-        told = [
-            {k: v for k, v in part.items() if k != "data"}
-            for step in server.requests[-1]["input"]
-            for part in step.get("result", [])
-        ]
-        try:
-            assert mail.wait("sent") == "6:30 works"
-        except AssertionError:
-            raise AssertionError((told, desktop.pointer(), window.bounds, desktop.active_window()))
+        assert mail.wait("sent") == "6:30 works"
