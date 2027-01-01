@@ -10,5 +10,5 @@ jobs:
       - run: pip install -e ".[dev]"
       - env: { QT_QPA_PLATFORM: cocoa }
         run: |
-          system_profiler SPDisplaysDataType | grep -i resolution; sw_vers
+          sw_vers
           pytest tests/test_mac_desktop.py

@@ -196,7 +196,7 @@ def test_whole_app_replies_to_a_mail(qt: Any, launch: Any, desktop: Any, running
     ]
     with FakeGemini(replies) as server:
         app = running(server)
-        app.panel.move(round(window.bounds.right) + 20, 40)
+        app.panel.move(round(window.bounds.x + window.bounds.width) + 20, 40)
         away(qt, lambda: desktop.activate(window))
         app.ask("Tell them 6:30 works")
         assert wait_for(qt, lambda: app._ask_card is not None, 30)
