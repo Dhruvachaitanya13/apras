@@ -1,0 +1,95 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "apras"
+description = "A privacy-first desktop assistant that sees only your active window. Free models, on-device voice."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY.md"]
+authors = [{ name = "Dhruvachaitanya13" }]
+keywords = ["assistant", "gemini", "gemma", "groq", "ollama", "computer-use", "privacy", "voice", "gesture", "pyside6"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: MacOS X",
+  "Environment :: Win32 (MS Windows)",
+  "Environment :: X11 Applications :: Qt",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+]
+dynamic = ["version"]
+dependencies = [
+  "certifi",
+  "httpx2>=2.18,<3",
+  "keyring>=25",
+  "numpy>=2.0",
+  # 5.1 has no prebuilt wheel for macOS 14, so pip would try to compile it.
+  "opencv-python-headless>=4.10,<5.1",
+  "platformdirs>=4.3",
+  "PySide6>=6.8",
+  "sentencepiece>=0.2",
+  "sherpa-onnx>=2.0,<3",
+  "sounddevice>=0.5",
+  "soundfile>=0.12",
+  "tomli-w>=1.1",
+  "pynput>=1.8; sys_platform != 'darwin'",
+  "python-xlib>=0.33; sys_platform == 'linux'",
+  "uiautomation>=2.0.29; sys_platform == 'win32'",
+  "pyobjc-framework-ApplicationServices>=11; sys_platform == 'darwin'",
+  "pyobjc-framework-AVFoundation>=11; sys_platform == 'darwin'",
+  "pyobjc-framework-Cocoa>=11; sys_platform == 'darwin'",
+  "pyobjc-framework-Quartz>=11; sys_platform == 'darwin'",
+  "pyobjc-framework-ScreenCaptureKit>=11; sys_platform == 'darwin'",
+  "pyobjc-framework-Vision>=11; sys_platform == 'darwin'",
+]
+
+[project.optional-dependencies]
+dev = ["mypy>=1.11", "pytest>=8", "ruff>=0.8"]
+
+[project.scripts]
+apras = "apras.cli:main"
+
+[project.urls]
+Repository = "https://github.com/Dhruvachaitanya13/apras"
+Issues = "https://github.com/Dhruvachaitanya13/apras/issues"
+Changelog = "https://github.com/Dhruvachaitanya13/apras/blob/main/CHANGELOG.md"
+
+[tool.hatch.version]
+path = "src/apras/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/apras"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+markers = [
+  "models: needs the local speech and hand models (run `apras setup` first)",
+  "x11: needs a real X11 display",
+]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "S", "PTH"]
+ignore = ["RUF001", "RUF012"]
+
+[tool.ruff.lint.per-file-ignores]
+"main.py" = ["UP"]
+"src/apras/core/prompts.py" = ["E501"]  # prose, wrapped by hand
+"tests/*" = ["S"]
+"tools/*" = ["S"]
+
+[tool.mypy]
+files = ["src"]
+python_version = "3.11"
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_redundant_casts = true
+warn_unused_ignores = false
