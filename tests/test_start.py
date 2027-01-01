@@ -117,7 +117,9 @@ def test_doctor_reports_a_broken_interface_instead_of_crashing(monkeypatch: Any)
     assert cli._interface_check() == (True, "Qt starts (offscreen)")
     monkeypatch.setenv("QT_QPA_PLATFORM", "nonsense")
     ok, detail = cli._interface_check()
-    assert not ok and "Could not find the Qt platform plugin" in detail
+    # On Windows, Qt says it in a message box when there is no console, and waits for a click.
+    expected = "Could not find the Qt platform plugin"
+    assert not ok and (expected in detail or "did not start in time" in detail)
 
 
 def test_doctor_looks_once_and_explains_failures() -> None:
@@ -139,7 +141,9 @@ def test_doctor_looks_once_and_explains_failures() -> None:
     assert "ZeroDivisionError" in cli._sight_check(desktop)[0].detail
 
 
-def test_speed_times_every_model_without_using_the_screen(monkeypatch: Any, capsys: Any) -> None:
+def test_speed_times_every_model_without_using_the_screen(
+    qt: Any, monkeypatch: Any, capsys: Any
+) -> None:
     from functools import partial
 
     from apras import cli
@@ -158,3 +162,20 @@ def test_speed_times_every_model_without_using_the_screen(monkeypatch: Any, caps
     helium = next(line for line in shown.splitlines() if "Helium" in line)
     assert helium.count("used up") == 2
     assert server.requests[1]["input"][0]["content"][0]["type"] == "image"
+
+
+def test_mac_window_code_leaves_stand_in_windows_alone(qt: Any, monkeypatch: Any) -> None:
+    """Offscreen, a window's id is a plain number. Using it as an address ended the process."""
+    from PySide6.QtWidgets import QWidget
+
+    from apras.ui import mac
+
+    touched: list[int] = []
+    fake = type(sys)("objc")
+    fake.objc_object = lambda c_void_p: touched.append(c_void_p)  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "objc", fake)
+    monkeypatch.setattr(mac, "MAC", True)
+    widget = QWidget()
+    mac.float_everywhere(widget)
+    mac.keep_app_in_front(widget)
+    assert touched == []

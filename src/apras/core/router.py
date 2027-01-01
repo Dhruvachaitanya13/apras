@@ -394,7 +394,7 @@ class Router:
 
     def _went_well(self, who: _Try, first: float, began: float, seen: bool) -> None:
         state = self.state(who.brain)
-        took = max(0.0, first - (who.began - began))
+        took = max(0.001, first - (who.began - began))  # never 0, which means unknown
         before = self._usual(who.brain, seen)
         state.usual[seen] = (before * 0.6 + took * 0.4 if before else took, time.monotonic())
         state.troubles, state.rests_until, state.why = 0, 0.0, ""
@@ -532,7 +532,8 @@ class Router:
         for brain in self._brains():
             if brain.supplier not in seen and brain.supplier != LOCAL:
                 seen.add(brain.supplier)
-                threading.Thread(target=open_one, args=(brain,), daemon=True).start()
+                name = f"warm-{brain.supplier}"
+                threading.Thread(target=open_one, name=name, args=(brain,), daemon=True).start()
 
 
 def _has_picture(ask: Ask) -> bool:

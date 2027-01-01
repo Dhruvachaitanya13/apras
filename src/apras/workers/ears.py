@@ -339,7 +339,7 @@ def run(inbox: Connection, outbox: Connection, options: dict[str, Any]) -> None:
     """Worker process entry point."""
     try:
         import sounddevice
-    except OSError:  # Linux without the PortAudio system library
+    except Exception:  # Linux without the PortAudio system library, or without a sound server
         outbox.send(("no-microphone",))
         return
 

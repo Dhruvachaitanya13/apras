@@ -8,6 +8,7 @@ import stat
 import sys
 from pathlib import Path
 
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QWidget
 
 log = logging.getLogger(__name__)
@@ -60,9 +61,18 @@ def after_app() -> None:
         )
 
 
+def _real_windows() -> bool:
+    """Whether a widget's id is the address of an AppKit view.
+
+    It is only with Qt's "cocoa" plugin. Offscreen it is a plain number, and following it as an
+    address ends the process.
+    """
+    return MAC and QGuiApplication.platformName() == "cocoa"
+
+
 def float_everywhere(widget: QWidget) -> None:
     """Keep a window visible on every Space and over full-screen apps."""
-    if not MAC:
+    if not _real_windows():
         return
     try:
         import objc
@@ -76,7 +86,7 @@ def float_everywhere(widget: QWidget) -> None:
 
 def keep_app_in_front(widget: QWidget) -> None:
     """Let a small window take clicks without bringing Apras in front of the app being used."""
-    if not MAC:
+    if not _real_windows():
         return
     try:
         import AppKit

@@ -38,7 +38,11 @@ class Player:
             self._cues.append((self._pushed, reached))
 
     def _open(self) -> None:
-        import sounddevice
+        try:
+            import sounddevice
+        except Exception as exc:  # Linux without a sound server fails here already
+            log.info("The sound library did not load: %s", type(exc).__name__)
+            raise VoiceError("Apras could not open the speakers.") from exc
 
         for rate in (self._source, None):
             try:

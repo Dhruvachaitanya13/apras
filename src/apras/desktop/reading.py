@@ -146,7 +146,26 @@ def _tesseract(frame: Frame) -> list[Line]:
         x, y, w, h = (float(value) for value in cells[6:10])
         box = Box(x / wide, y / tall, w / wide, h / tall)
         rows.setdefault(tuple(cells[1:5]), []).append(Word(cells[11].strip(), box))
-    return [line for words in rows.values() for line in _apart(words, wide / tall)]
+    pieces = [line for words in rows.values() for line in _apart(words, wide / tall)]
+    return _together(pieces, wide / tall)
+
+
+def _together(pieces: list[Line], shape: float) -> list[Line]:
+    """Join pieces of one row. Tesseract sometimes files the words of a short line separately."""
+    lines: list[Line] = []
+    for piece in sorted(pieces, key=lambda line: line.box.x):
+        box = piece.box
+        for index, line in enumerate(lines):
+            end = line.words[-1].box
+            level = min(end.bottom, box.bottom) - max(end.y, box.y)
+            gap = (box.x - end.right) * shape
+            small, large = sorted((end.h, box.h))
+            if level > 0.6 * small and large < 2 * small and -0.3 * large < gap < 0.9 * large:
+                lines[index] = Line((*line.words, *piece.words))
+                break
+        else:
+            lines.append(piece)
+    return lines
 
 
 def _apart(words: list[Word], shape: float) -> list[Line]:

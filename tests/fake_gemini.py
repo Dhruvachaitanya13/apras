@@ -170,6 +170,9 @@ class FakeGemini:
 
         class Handler(BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
+            # Send small pieces at once, as real servers do. Waiting to fill a packet costs up to
+            # 0.2 seconds on Windows.
+            disable_nagle_algorithm = True
 
             def setup(self) -> None:
                 super().setup()

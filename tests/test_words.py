@@ -195,3 +195,33 @@ def test_reads_a_real_picture_of_text(qt: object) -> None:
     amount = found.find("$25.00")
     assert amount is not None and abs(amount.boxes[0].x * 900 - 500) < 6
     assert found.find("late payment fee $25.00") is None or len(found.lines) >= 3
+
+
+def test_words_of_one_row_that_were_read_apart_are_joined() -> None:
+    from apras.desktop.reading import _together
+
+    def piece(said: str, x: float, y: float, w: float) -> Line:
+        return Line((Word(said, Box(x, y, w, 0.03)),))
+
+    pieces = [
+        piece("7", 0.155, 0.501, 0.01),  # "Line 7", in the wrong order and filed as two lines
+        piece("Line", 0.10, 0.50, 0.045),
+        piece("8", 0.155, 0.56, 0.01),
+        piece("Line", 0.10, 0.56, 0.045),
+        piece("$25.00", 0.60, 0.50, 0.06),  # another column stays another column
+    ]
+    assert sorted(line.text for line in _together(pieces, 1.2)) == ["$25.00", "Line 7", "Line 8"]
+
+
+@pytest.mark.parametrize("number", [5, 7, 12])
+def test_a_lost_letter_does_not_pull_in_the_line_above_or_below(number: int) -> None:
+    seen = page(*(f"ine {n}" for n in range(4, 15)))  # the L was hidden by a frame
+    found = seen.find(f"Line {number}")
+    assert found is not None and not found.sure
+    assert [seen.within(box) for box in found.boxes] == [f"ine {number}"]
+
+
+def test_an_inexact_quote_over_two_lines_keeps_both() -> None:
+    seen = page("You can avoid it by turninq on automatic", "payments. The fee is removed.")
+    found = seen.find("turning on automatic payments")
+    assert found is not None and found.sure and len(found.boxes) == 2

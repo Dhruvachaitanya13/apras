@@ -2,21 +2,26 @@
 
 from __future__ import annotations
 
+import logging
 import queue
 import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QLocale, QObject, Qt, Signal, Slot
-from PySide6.QtTextToSpeech import QTextToSpeech, QVoice
 
 from apras.voice.engines import Engine, Sound, VoiceError
 from apras.voice.lines import Lines
 from apras.voice.player import Player
 from apras.voice.text import Sentences
 
+if TYPE_CHECKING:
+    from PySide6.QtTextToSpeech import QTextToSpeech, QVoice
+
+log = logging.getLogger(__name__)
 PREFERRED = ("Jamie", "Oliver", "Daniel", "George", "Ryan")  # British English on macOS, Windows
 
 
@@ -113,6 +118,19 @@ class _Utterance:
             self._on_problem(problem, [(text, start) for text, start in unsaid if text])
 
 
+def _open_system_speech(engine: str | None, parent: QObject) -> QTextToSpeech | None:
+    """Qt's speech module, or None on a Linux computer without the libraries it needs.
+
+    It is loaded here and not with this file, so that a missing voice never stops Apras.
+    """
+    try:
+        from PySide6.QtTextToSpeech import QTextToSpeech
+    except ImportError as exc:
+        log.warning("This computer's own voices cannot be used: %s", exc)
+        return None
+    return QTextToSpeech(engine, parent) if engine else QTextToSpeech(parent)
+
+
 class SystemVoice(QObject):
     """The voices already installed on this computer. Nothing leaves it."""
 
@@ -122,19 +140,23 @@ class SystemVoice(QObject):
 
     def __init__(self, name: str = "", engine: str | None = None):
         super().__init__()
-        self._tts = QTextToSpeech(engine, self) if engine else QTextToSpeech(self)
+        self._tts = _open_system_speech(engine, self)
         self._speaking = False
+        self._starts: dict[int, int] = {}
+        if self._tts is None:
+            return
         self._tts.stateChanged.connect(self._on_state)
         self._tts.sayingWord.connect(lambda *_: self.word.emit())
-        self._starts: dict[int, int] = {}
         self._tts.aboutToSynthesize.connect(self._on_next)
         self.choose(name)
 
     @property
     def available(self) -> bool:
-        return self._tts.state() != QTextToSpeech.State.Error
+        return self._tts is not None and self._tts.state() != self._tts.State.Error
 
     def voices(self) -> list[QVoice]:
+        if self._tts is None:
+            return []
         english = [
             v
             for v in self._tts.allVoices(None)  # type: ignore[arg-type]
@@ -148,13 +170,13 @@ class SystemVoice(QObject):
             # Apple's downloadable voices sound far better than the ones a Mac starts with.
             better = [n for n in by_name if n.startswith(candidate) and "(" in n]
             match = next(iter([*better, *(n for n in by_name if n.startswith(candidate))]), None)
-            if match is not None:
+            if match is not None and self._tts is not None:
                 self._tts.setLocale(by_name[match].locale())
                 self._tts.setVoice(by_name[match])
                 return
 
     def say(self, text: str, start: int = -1) -> None:
-        if self.available and text:
+        if self._tts is not None and self.available and text:
             number = int(self._tts.enqueue(text))
             self._starts[number] = start
             if len(self._starts) == 1 and not self._speaking:
@@ -162,7 +184,8 @@ class SystemVoice(QObject):
 
     def stop(self) -> None:
         self._starts.clear()
-        self._tts.stop()
+        if self._tts is not None:
+            self._tts.stop()
 
     def _on_next(self, number: int) -> None:
         start = self._starts.pop(number, -1)
@@ -170,7 +193,7 @@ class SystemVoice(QObject):
             self.saying.emit(start)
 
     def _on_state(self, state: QTextToSpeech.State) -> None:
-        speaking = state in (QTextToSpeech.State.Speaking, QTextToSpeech.State.Synthesizing)
+        speaking = state in (state.Speaking, state.Synthesizing)
         if speaking != self._speaking:
             self._speaking = speaking
             self.changed.emit(speaking)

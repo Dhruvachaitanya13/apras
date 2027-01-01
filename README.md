@@ -401,7 +401,7 @@ also runs the tests that use real windows. Model tests talk HTTP to a local serv
 | Requests to Google | The same as Google's own library sends: 48 combinations of model, tools and history, compared field by field |
 | Finding words | Against a textbook edit distance on 150 misspelled quotes, and with real text recognition (Tesseract) on drawn pages |
 | Focus lens | Automated: in step with the voice, scrolling, moving, switching apps, circling, guides, quizzes and translations. Also run on Linux against real windows, with scripted mouse and keyboard input and real text recognition |
-| Focus lens on macOS | The code for Apple's text recognition is tested against a stand-in, not yet on a Mac |
+| Focus lens on macOS | On GitHub's Macs at every change: Apple's text recognition on a drawn page, and the lens, caption and panel as real windows that float over other apps and let clicks through. Not yet with a real app behind them, because those Macs give no screen recording permission |
 | Live models | On one Mac with a free key, December 31, 2026: the first word after 0.5 s for a question, and after 0.6 s with a picture from the quickest model. One try each, so expect it to vary |
 | Whole app on Linux/X11 | Automated: real windows, clicks, typing, scrolling, approval |
 | Wake word | 166 of 168 caught, 2 false alarms, in 26 minutes of synthetic speech with pauses and near misses |
@@ -409,7 +409,7 @@ also runs the tests that use real windows. Model tests talk HTTP to a local serv
 | Dictation | The real speech model on recorded clips, typed into a stand-in app |
 | Hand tracking | Joints compared with OpenCV's reference code on still photos, plus a pinch-scroll clip |
 | Voices | Apras's own voice makes 5 seconds of speech in about 0.3 s on a two-core server, and the speech model transcribed it back correctly. Online voices are tested against stand-ins |
-| macOS and Windows backends | macOS logic is tested against stand-ins for Apple's frameworks. Windows has no backend tests yet |
+| macOS and Windows | The automated tests run on both at every change. Reading and controlling other apps on macOS is tested against stand-ins for Apple's frameworks. On Windows it is only checked to load |
 
 The wake word figures come from generated voices, not people in a real room.
 

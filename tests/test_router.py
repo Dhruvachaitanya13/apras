@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import socket
 import threading
 import time
 from typing import Any
@@ -92,18 +93,26 @@ def test_models_without_computer_use_get_the_same_actions_as_functions() -> None
     assert all(t["type"] == "function" for t in server.requests[0]["tools"])
 
 
+def rest() -> None:
+    """Wait until no request is being finished in the background.
+
+    An answer is handed over before the last bytes of its connection are read.
+    """
+    for thread in threading.enumerate():
+        if thread.name.startswith(("warm-", "ask-")):
+            thread.join(5)
+
+
 def test_one_connection_serves_every_question() -> None:
     with FakeGemini([text("One"), text("Two"), text("Three")]) as server:
         r = build(server)
         r.warm()
         r.warm()
-        deadline = time.monotonic() + 3
-        while not server.lookups and time.monotonic() < deadline:
-            time.sleep(0.01)
-        time.sleep(0.1)
+        rest()
         assert len(server.lookups) == 1, "getting ready twice costs nothing"
         for _ in range(3):
             ask(r)
+            rest()
         assert server.connections == 1
 
 
@@ -125,7 +134,7 @@ def test_text_streams_in_order() -> None:
     with FakeGemini([text("Hello there")]) as server:
         reply = ask(build(server), on_text=parts.append)
     assert "".join(parts) == reply.text == "Hello there" and len(parts) == 2
-    assert reply.by == "Flash-Lite" and 0 < reply.waited < 2
+    assert reply.by == "Flash-Lite" and 0 <= reply.waited < 2
 
 
 def test_model_steps_round_trip_with_their_signature() -> None:
@@ -351,23 +360,37 @@ def test_a_wrong_key_is_named() -> None:
     assert e.value.kind == "key" and len(server.requests) == 1
 
 
-def test_offline_is_explained_quickly() -> None:
+@pytest.fixture
+def no_network(monkeypatch: pytest.MonkeyPatch) -> int:
+    """A port that cannot be reached, as when Wi-Fi is off: every system says so at once.
+
+    Windows spends two seconds on each refused local connection, which is not what being offline
+    looks like there.
+    """
+    connect, dead = socket.create_connection, 9
+
+    def create_connection(address: Any, *args: Any, **kw: Any) -> socket.socket:
+        if address[1] == dead:
+            raise OSError("Network is unreachable")
+        return connect(address, *args, **kw)
+
+    monkeypatch.setattr(socket, "create_connection", create_connection)
+    return dead
+
+
+def test_offline_is_explained_quickly(no_network: int) -> None:
     began = time.monotonic()
-    r = Router({"google": "k"}, bases={"google": "http://127.0.0.1:9"})
+    r = Router({"google": "k"}, bases={"google": f"http://127.0.0.1:{no_network}"})
     with pytest.raises(ModelError, match="reach the internet") as e:
         ask(r)
     assert e.value.kind == "offline" and time.monotonic() - began < 4
 
 
-def test_a_connection_that_comes_back_is_used() -> None:
+def test_a_connection_that_comes_back_is_used(no_network: int) -> None:
     """As after opening a laptop, when the network needs a second."""
-    import socket
-
-    with socket.socket() as free:
-        free.bind(("127.0.0.1", 0))
-        port = free.getsockname()[1]
     notes: list[str] = []
-    r = Router({"google": "k"}, bases={"google": f"http://127.0.0.1:{port}"}, notify=notes.append)
+    bases = {"google": f"http://127.0.0.1:{no_network}"}
+    r = Router({"google": "k"}, bases=bases, notify=notes.append)
     with FakeGemini([text("Back")]) as server:
         r._bases["google"] = server.url
         google = r._dialects["google"]

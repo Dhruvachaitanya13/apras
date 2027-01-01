@@ -30,6 +30,7 @@ class Mail(QWidget):
         self.area = QScrollArea(self)
         self.area.setGeometry(60, 230, 480, 220)
         long = QLabel("\n".join(f"Line {n}" for n in range(200)))
+        long.setMargin(8)
         self.area.setWidget(long)
         self.area.verticalScrollBar().valueChanged.connect(lambda v: report(scrolled=v))
 

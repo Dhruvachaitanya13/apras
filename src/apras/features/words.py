@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from bisect import bisect_left, bisect_right
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from difflib import SequenceMatcher
@@ -197,7 +198,30 @@ class Page:
         score = 1 - int(row[end]) / count
         if score < CLOSE or end <= start:
             return None
-        return self._match(start, end, score)
+        return self._match(*self._tighten(start, end, wanted), score)
+
+    def _tighten(self, start: int, end: int, wanted: str) -> tuple[int, int]:
+        """Leave out words of a neighbouring line that bring the text no closer.
+
+        With a first letter lost, "6ine7" is as far from "line7" as "ine7" is, and the 6 belongs
+        to the line above.
+        """
+        least = _edits(self._stream[start:end], wanted)
+        while (first := self._owner[start]) != (last := self._owner[end - 1]):
+            after, before = bisect_right(self._owner, first), bisect_left(self._owner, last)
+            if (
+                self._words[first][0] != self._words[first + 1][0]
+                and _edits(self._stream[after:end], wanted) <= least
+            ):
+                start = after
+            elif (
+                self._words[last][0] != self._words[last - 1][0]
+                and _edits(self._stream[start:before], wanted) <= least
+            ):
+                end = before
+            else:
+                break
+        return start, end
 
     def echo(self, sentence: str) -> Match | None:
         """The place whose words a sentence repeats: at least two in a row, or an amount."""
@@ -264,6 +288,17 @@ class Page:
             if words:
                 kept.append(" ".join(words))
         return "\n".join(kept)
+
+
+def _edits(one: str, other: str) -> int:
+    """How many letters must be added, removed or changed."""
+    row = list(range(len(other) + 1))
+    for number, letter in enumerate(one, start=1):
+        corner, row[0] = row[0], number
+        for index, wanted in enumerate(other, start=1):
+            cost = min(row[index] + 1, row[index - 1] + 1, corner + (letter != wanted))
+            corner, row[index] = row[index], cost
+    return row[-1]
 
 
 def _within(match: Match, box: Box) -> bool:

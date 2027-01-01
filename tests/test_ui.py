@@ -29,6 +29,15 @@ def settle(qt: Any, seconds: float = 0.25) -> None:
     wait_for(qt, lambda: False, seconds)
 
 
+def steady(qt: Any, value: Any, seconds: float = 0.3) -> Any:
+    """What `value()` comes to rest at. A slow computer needs longer to lay a window out."""
+    for _ in range(40):
+        before = value()
+        if not wait_for(qt, lambda before=before: value() != before, seconds):
+            return before
+    raise AssertionError("it never came to rest")
+
+
 def test_the_iris_opens_only_when_apras_can_see(qt: Any) -> None:
     for state, pose in POSES.items():
         sees = state in (State.LOOKING, State.ACTING)
@@ -149,16 +158,13 @@ def test_the_panel_is_as_tall_as_what_it_holds(qt: Any, app: Any) -> None:
 
     app.keys = {"google": ("k", "this session")}
     app.new_conversation()
-    settle(qt)
-    short, before = app.panel._height, app.panel.screen_centre()
+    short, before = steady(qt, lambda: app.panel._height), app.panel.screen_centre()
     app.panel.conversation.ask("Hi")
     app.panel.conversation.add_text("A line of text.\n\n" * 9)
-    settle(qt)
-    assert LOWEST <= short < app.panel._height <= TALLEST
+    assert LOWEST <= short < steady(qt, lambda: app.panel._height) <= TALLEST
     assert (app.panel.screen_centre() - before).manhattanLength() < 1, "the lens stays put"
     app.new_conversation()
-    settle(qt)
-    assert app.panel._height == short
+    assert steady(qt, lambda: app.panel._height) == short
 
 
 def test_opening_suggestions_follow_the_app_in_front(qt: Any, app: Any) -> None:

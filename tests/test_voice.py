@@ -5,11 +5,13 @@ from __future__ import annotations
 import io
 import itertools
 import json
+import subprocess
 import sys
 import threading
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 import numpy as np
@@ -157,6 +159,26 @@ def test_the_system_voice_reports_start_and_end(qt: Any, speaker: Speaker) -> No
     assert wait_for(qt, lambda: bool(ended), 8) and not speaker.speaking
 
 
+def test_a_computer_without_a_speech_library_still_works(
+    qt: Any, tmp_path: Path, monkeypatch: Any
+) -> None:
+    """Qt's speech module needs libraries that not every Linux has. Apras then stays silent."""
+    monkeypatch.setitem(sys.modules, "PySide6.QtTextToSpeech", None)
+    made = Speaker(tmp_path)
+    made.use(None)
+    assert not made.system.available and made.system.voices() == []
+    made.say("Nobody can hear this.")
+    made.system.choose("Daniel")
+    assert wait_for(qt, lambda: not made.busy, 3)
+    made.close()
+
+
+def test_apras_opens_without_a_speech_library() -> None:
+    code = "import sys; sys.modules['PySide6.QtTextToSpeech'] = None; import apras.app"
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+
+
 # Stock phrases
 
 
@@ -295,8 +317,6 @@ def test_resampling_keeps_the_length_in_time() -> None:
 
 
 def test_player_plays_in_order_and_ends_once(monkeypatch: Any) -> None:
-    import sounddevice
-
     class Device:
         def __init__(self, callback: Any, **options: Any):
             self.callback = callback
@@ -304,7 +324,9 @@ def test_player_plays_in_order_and_ends_once(monkeypatch: Any) -> None:
         def start(self) -> None: ...
         def close(self) -> None: ...
 
-    monkeypatch.setattr(sounddevice, "OutputStream", Device)
+    library: Any = ModuleType("sounddevice")
+    library.OutputStream, library.PortAudioError = Device, OSError
+    monkeypatch.setitem(sys.modules, "sounddevice", library)
     levels: list[float] = []
     ended = threading.Event()
     player = Player(levels.append, ended.set)
@@ -318,3 +340,18 @@ def test_player_plays_in_order_and_ends_once(monkeypatch: Any) -> None:
         heard += out[:, 0].tolist()
     assert heard[:9] == [8000] * 6 + [4000] * 3 and not any(heard[9:])
     assert ended.wait(2) and levels and max(levels) <= 1.0
+
+
+def test_a_computer_without_speakers_is_told_once_and_can_go_on(
+    qt: Any, speaker: Speaker, monkeypatch: Any
+) -> None:
+    """On Linux without a sound server, the sound library cannot even be loaded."""
+    monkeypatch.setitem(sys.modules, "sounddevice", None)
+    speaker.make_player = Player
+    trouble: list[str] = []
+    speaker.trouble.connect(trouble.append)
+    speaker.use(Echo())
+    speaker.say("The first sentence. The second sentence.")
+    assert wait_for(qt, lambda: bool(trouble), 3)
+    assert trouble == ["Apras could not open the speakers."]
+    assert wait_for(qt, lambda: not speaker.busy, 8)

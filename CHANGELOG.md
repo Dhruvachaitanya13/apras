@@ -2,6 +2,15 @@
 
 This project follows [Semantic Versioning](https://semver.org).
 
+## 0.5.2 (2026-12-31)
+
+Found by running every test on Linux, Windows and macOS.
+
+- The focus lens no longer lights a word from the line above when a letter of the quoted text was misread.
+- Words of one short line that Tesseract reports separately are lit as one place.
+- Linux: Apras opens without the libraries for the system voice, and says so when there is no sound server.
+- Windows: a model that answers at once is no longer treated as one that was never timed.
+
 ## 0.5.1 (2026-12-31)
 
 - `sh start.sh` installs what is missing and starts Apras, from any folder. Its environment is kept outside the project

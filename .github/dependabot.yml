@@ -3,6 +3,10 @@ updates:
   - package-ecosystem: pip
     directory: /
     schedule: { interval: monthly }
+    ignore:
+      # 5.1 has no prebuilt wheel for macOS 14.
+      - dependency-name: opencv-python-headless
+        versions: [">=5.1"]
     groups:
       everything: { patterns: ["*"] }
   - package-ecosystem: github-actions
