@@ -19,28 +19,27 @@ def report(qt, mail, label, seconds=3.0):
             print(f"@@ {label} +{time.monotonic()-t:.2f} {item}", flush=True)
         time.sleep(0.01)
 
-def test_look(qt: Any, launch: Any, desktop: Any, running: Any) -> None:
-    mail, window = launch("Mail", 60)
-    left, top = window.bounds.x, window.bounds.y + window.bounds.height - HEIGHT
-    print("@@ window", window)
-    away(qt, lambda: desktop.click(left + 480, top + 180)); report(qt, mail, "A click, no move")
-    away(qt, lambda: (desktop.move(left + 480, top + 180), desktop.click(left + 480, top + 180))); report(qt, mail, "B move+click")
-    away(qt, lambda: (desktop.move(left + 480, top + 180), time.sleep(0.3), desktop.click(left + 480, top + 180))); report(qt, mail, "C move,wait,click")
-    with FakeGemini([text("hi")]) as server:
-        app = running(server)
-        app.panel.move(round(left) + 620, 40)
-        report(qt, mail, "D app started", 1)
-        away(qt, lambda: desktop.activate(window))
-        print("@@ under", window.id, under(left + 480, top + 180, 0), desktop.active_window())
-        away(qt, lambda: (desktop.move(left + 480, top + 180), desktop.click(left + 480, top + 180))); report(qt, mail, "D click with app")
-        import Quartz
-        for i in Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionOnScreenOnly, 0):
-            b = i["kCGWindowBounds"]
-            print("@@ W", i["kCGWindowNumber"], i.get("kCGWindowOwnerName"), i.get("kCGWindowOwnerPID"), i.get("kCGWindowName"), i["kCGWindowLayer"], i.get("kCGWindowAlpha"), [int(b[k]) for k in ("X", "Y", "Width", "Height")])
-        app.frame.show_around(window.bounds)
-        wait_for(qt, lambda: False, 0.2)
-        print("@@ under", window.id, under(left + 480, top + 180, 0))
-        away(qt, lambda: (desktop.move(left + 480, top + 180), desktop.click(left + 480, top + 180))); report(qt, mail, "E click with frame")
-        away(qt, lambda: desktop.click(left + 300, top + 120)); report(qt, mail, "F field", 1)
-        away(qt, lambda: desktop.type_text("abc")); report(qt, mail, "G type")
-        away(qt, lambda: (desktop.move(left + 480, top + 180), desktop.click(left + 480, top + 180))); report(qt, mail, "H click after typing")
+def dialogs():
+    import Quartz
+    return [i["kCGWindowNumber"] for i in Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionOnScreenOnly, 0) if i.get("kCGWindowOwnerName") == "UserNotificationCenter"]
+
+def words():
+    import subprocess
+    script = 'tell application "System Events" to tell process "UserNotificationCenter" to get value of every static text of window 1'
+    done = subprocess.run(["osascript", "-e", script], capture_output=True, text=True)
+    return done.stdout.strip(), done.stderr.strip()[:200]
+
+def test_look(qt: Any, desktop: Any, monkeypatch: Any) -> None:
+    from apras import app as module
+    from apras.config import Settings
+    print("@@ before", dialogs())
+    for name in ("_register_hotkeys", "_start_ears", "_use_voice"):
+        monkeypatch.setattr(module.Apras, name, lambda self, *a, **k: None)
+    a = module.Apras(qt, Settings(reduce_motion=True), desktop)
+    a.start(); wait_for(qt, lambda: False, 3)
+    print("@@ plain", dialogs(), words())
+    monkeypatch.undo()
+    for name in ("_use_voice", "_start_ears", "_register_hotkeys"):
+        getattr(a, name)(); wait_for(qt, lambda: False, 4)
+        print("@@", name, dialogs(), words())
+    a.shutdown()
