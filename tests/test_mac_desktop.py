@@ -91,6 +91,18 @@ def color_at(frame: Any, x: float, y: float) -> tuple[int, int, int]:
     return color.red(), color.green(), color.blue()
 
 
+def on_top() -> list[str]:
+    """What is on the screen above ordinary windows. A dialog of macOS could take a click."""
+    import Quartz
+
+    shown = Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionOnScreenOnly, 0)
+    return [
+        f"{one.get('kCGWindowOwnerName')}: {dict(one['kCGWindowBounds'])}"
+        for one in shown
+        if 0 < one["kCGWindowLayer"] < 20
+    ]
+
+
 def last(other: OtherApp, key: str, value: str, seconds: float = 8.0) -> bool:
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
@@ -226,4 +238,7 @@ def test_whole_app_replies_to_a_mail(qt: Any, launch: Any, desktop: Any, running
         assert not any("sent" in item for item in mail.drain())
         app._ask_card.yes.click()
         assert wait_for(qt, lambda: not app.busy, 30)
-        assert mail.wait("sent") == "6:30 works"
+        try:
+            assert mail.wait("sent") == "6:30 works"
+        except AssertionError as exc:
+            raise AssertionError(f"{desktop.pointer()} is under one of {on_top()}") from exc

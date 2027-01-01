@@ -8,4 +8,5 @@ jobs:
       - uses: actions/setup-python@v7
         with: { python-version: "3.13", cache: pip }
       - run: pip install -e ".[dev]"
-      - run: for x in google router app fake; do python net_look.py $x; done
+      - env: { QT_QPA_PLATFORM: cocoa }
+        run: pytest tests/test_mac_desktop.py
