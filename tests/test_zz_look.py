@@ -33,7 +33,7 @@ def test_look(qt: Any, launch: Any, desktop: Any, running: Any) -> None:
         away(qt, lambda: desktop.activate(window))
         print("@@ under", window.id, under(left + 480, top + 180, 0), desktop.active_window())
         away(qt, lambda: (desktop.move(left + 480, top + 180), desktop.click(left + 480, top + 180))); report(qt, mail, "D click with app")
-        app._frame.show_around(window.bounds) if hasattr(app, "_frame") else print("@@ no frame", [k for k in vars(app)])
+        app.frame.show_around(window.bounds)
         wait_for(qt, lambda: False, 0.2)
         print("@@ under", window.id, under(left + 480, top + 180, 0))
         away(qt, lambda: (desktop.move(left + 480, top + 180), desktop.click(left + 480, top + 180))); report(qt, mail, "E click with frame")

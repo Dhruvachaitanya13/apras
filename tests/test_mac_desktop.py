@@ -44,7 +44,14 @@ def launch(qt: Any, desktop: Any) -> Iterator[Callable[..., Any]]:
     def start(title: str, x: int, color: str = "#ffffff") -> tuple[OtherApp, Any]:
         other = OtherApp(title, x, color)
         apps.append(other)
-        window = next(w for w in desktop._stack() if w.pid == other.process.pid)
+        found: list[Any] = []
+
+        def on_screen() -> bool:
+            found[:] = [w for w in desktop._stack() if w.pid == other.process.pid]
+            return bool(found)
+
+        assert wait_for(qt, on_screen, 10), "its window never appeared"
+        window = found[0]
         away(qt, lambda: desktop.activate(window))
         assert wait_for(
             qt, lambda: (front := desktop.active_window()) and front.id == window.id, 5
