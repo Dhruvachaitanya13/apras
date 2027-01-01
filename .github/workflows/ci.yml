@@ -11,4 +11,4 @@ jobs:
       - env: { QT_QPA_PLATFORM: cocoa }
         run: |
           sw_vers
-          pytest tests/test_mac_desktop.py -k whole_app
+          pytest -s tests/test_zz_look.py -k test_look
