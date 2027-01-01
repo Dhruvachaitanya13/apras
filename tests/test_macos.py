@@ -240,6 +240,7 @@ def test_captures_that_one_window_scaled_down(mac: Any) -> None:
     frame = mac.desktop.capture(mac.desktop.active_window())
     assert mac.captured == 2
     assert mac.config.seen["setWidth_"] == 2200 and mac.config.seen["setHeight_"] == 1100
+    assert mac.config.seen["setScalesToFit_"] is True, "the window fills the picture on any screen"
     assert mac.config.seen["setShowsCursor_"] is False
     assert to_image(frame).pixelColor(3, 2).name() == "#336699"
 

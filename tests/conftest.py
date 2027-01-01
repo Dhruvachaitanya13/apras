@@ -66,7 +66,10 @@ class OtherApp:
             [sys.executable, str(HERE / "other_app.py"), title, str(x), color],
             stdout=subprocess.PIPE,
             text=True,
-            env={**os.environ, "QT_QPA_PLATFORM": "xcb"},
+            env={
+                **os.environ,
+                "QT_QPA_PLATFORM": "cocoa" if sys.platform == "darwin" else "xcb",
+            },
         )
         self.lines: queue.Queue[dict[str, Any]] = queue.Queue()
         threading.Thread(target=self._read, daemon=True).start()

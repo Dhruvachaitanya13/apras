@@ -198,6 +198,9 @@ class MacDesktop:
         config = SCK.SCStreamConfiguration.alloc().init()
         config.setWidth_(max(1, int(width * scale)))
         config.setHeight_(max(1, int(height * scale)))
+        # Without this, macOS only ever makes a picture smaller. On a screen that is not Retina the
+        # window would fill one corner, and every place found in it would be wrong.
+        config.setScalesToFit_(True)
         config.setShowsCursor_(False)
         config.setIgnoreShadowsSingleWindow_(True)
         image = _await(

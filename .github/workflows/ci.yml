@@ -46,6 +46,10 @@ jobs:
       - run: pip install -e ".[dev]"
       - if: runner.os == 'Linux'
         run: xvfb-run -a -s "-screen 0 1440x900x24" pytest
+      # Against another real app. First, because other tests make macOS show dialogs that stay open.
+      - if: runner.os == 'macOS'
+        env: { QT_QPA_PLATFORM: cocoa }
+        run: pytest tests/test_mac_desktop.py
       - if: runner.os != 'Linux'
         run: pytest
       # The same interface again, as real windows on a real screen.

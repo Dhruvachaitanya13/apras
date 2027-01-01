@@ -2,6 +2,12 @@
 
 This project follows [Semantic Versioning](https://semver.org).
 
+## 0.5.3 (2026-12-31)
+
+- macOS: on a screen that is not Retina, such as most external monitors, the window filled only a corner of its picture.
+  Apras then pointed and clicked in the wrong place. Found by running it against another app on a real Mac, which now
+  happens at every change.
+
 ## 0.5.2 (2026-12-31)
 
 Found by running every test on Linux, Windows and macOS.
