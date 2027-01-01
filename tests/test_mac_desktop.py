@@ -97,11 +97,26 @@ def test_captures_only_the_active_window_even_when_covered(
 ) -> None:
     _, behind = launch("Behind", 60, "#ff0000")
     _, cover = launch("Cover", 200, "#0000ff")
-    red, _, blue = color_at(away(qt, lambda: desktop.capture(cover)), 0.95, 0.95)
+    red, _, blue = color_at(away(qt, lambda: desktop.capture(cover)), 0.95, 0.5)
     assert blue > 180 and red < 80
     for _ in range(3):  # this spot is under the second window on the screen
-        red, _, blue = color_at(away(qt, lambda: desktop.capture(behind)), 0.95, 0.95)
+        red, _, blue = color_at(away(qt, lambda: desktop.capture(behind)), 0.95, 0.5)
         assert red > 180 and blue < 80
+
+
+@pytest.mark.parametrize("side", [2200, 300])
+def test_the_window_fills_the_picture(
+    qt: Any, launch: Any, desktop: Any, monkeypatch: Any, side: int
+) -> None:
+    """Enlarged on an ordinary screen and made smaller for a large window, edge to edge."""
+    monkeypatch.setattr("apras.desktop.macos.MAX_SIDE", side)
+    _, window = launch("Mail", 60, "#ff0000")
+    frame = away(qt, lambda: desktop.capture(window))
+    assert abs(frame.width / frame.height - window.bounds.width / window.bounds.height) < 0.02
+    assert frame.width == min(side, round(window.bounds.width * 2))
+    for x, y in ((0.02, 0.5), (0.98, 0.5), (0.5, 0.98)):
+        red, green, _ = color_at(frame, x, y)
+        assert red > 180 and green < 80, (x, y)
 
 
 def test_click_type_and_scroll_reach_the_window(qt: Any, launch: Any, desktop: Any) -> None:
@@ -119,7 +134,7 @@ def test_click_type_and_scroll_reach_the_window(qt: Any, launch: Any, desktop: A
 def test_buttons_are_found_and_pressed_by_name(qt: Any, launch: Any, desktop: Any) -> None:
     other, window = launch("Mail", 60)
     controls = away(qt, lambda: desktop.controls(window))
-    send = next(c for c in controls if c.name == "Send")
+    send = next(c for c in controls if c.label == "Send")
     away(qt, lambda: desktop.press_control(send))
     assert other.wait("sent") == ""
 
