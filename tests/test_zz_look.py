@@ -29,17 +29,11 @@ def words():
     done = subprocess.run(["osascript", "-e", script], capture_output=True, text=True)
     return done.stdout.strip(), done.stderr.strip()[:200]
 
-def test_look(qt: Any, desktop: Any, monkeypatch: Any) -> None:
-    from apras import app as module
-    from apras.config import Settings
-    print("@@ before", dialogs())
-    for name in ("_register_hotkeys", "_start_ears", "_use_voice"):
-        monkeypatch.setattr(module.Apras, name, lambda self, *a, **k: None)
-    a = module.Apras(qt, Settings(reduce_motion=True), desktop)
-    a.start(); wait_for(qt, lambda: False, 3)
-    print("@@ plain", dialogs(), words())
-    monkeypatch.undo()
-    for name in ("_use_voice", "_start_ears", "_register_hotkeys"):
-        getattr(a, name)(); wait_for(qt, lambda: False, 4)
-        print("@@", name, dialogs(), words())
-    a.shutdown()
+def test_look(qt: Any, launch: Any, desktop: Any, running: Any) -> None:
+    mail, window = launch("Mail", 60)
+    print("@@ before", dialogs(), words())
+    with FakeGemini([text("hi")]) as server:
+        app = running(server)
+        for n in range(6):
+            wait_for(qt, lambda: False, 1)
+            print("@@ after", n, dialogs(), words())
