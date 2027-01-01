@@ -33,6 +33,10 @@ def test_look(qt: Any, launch: Any, desktop: Any, running: Any) -> None:
         away(qt, lambda: desktop.activate(window))
         print("@@ under", window.id, under(left + 480, top + 180, 0), desktop.active_window())
         away(qt, lambda: (desktop.move(left + 480, top + 180), desktop.click(left + 480, top + 180))); report(qt, mail, "D click with app")
+        import Quartz
+        for i in Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionOnScreenOnly, 0):
+            b = i["kCGWindowBounds"]
+            print("@@ W", i["kCGWindowNumber"], i.get("kCGWindowOwnerName"), i.get("kCGWindowOwnerPID"), i.get("kCGWindowName"), i["kCGWindowLayer"], i.get("kCGWindowAlpha"), [int(b[k]) for k in ("X", "Y", "Width", "Height")])
         app.frame.show_around(window.bounds)
         wait_for(qt, lambda: False, 0.2)
         print("@@ under", window.id, under(left + 480, top + 180, 0))
