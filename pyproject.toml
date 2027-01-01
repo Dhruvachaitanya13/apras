@@ -27,7 +27,7 @@ dependencies = [
   "keyring>=25",
   "numpy>=2.0",
   # 5.1 has no prebuilt wheel for macOS 14, so pip would try to compile it.
-  "opencv-python-headless>=4.10,<5.1",
+  "opencv-python-headless>=4.10,<5.2",
   "platformdirs>=4.3",
   "PySide6>=6.8",
   "sentencepiece>=0.2",
